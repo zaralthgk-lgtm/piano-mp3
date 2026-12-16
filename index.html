@@ -18,12 +18,20 @@
       <button class="diff-btn" data-diff="hard" type="button">DIFFICILE</button>
     </div>
 
+    <div class="offset-bar">
+      <button id="offsetMinusBtn" class="btn" type="button">-15 ms</button>
+      <span id="offsetLabel">Synchro : 0 ms</span>
+      <button id="offsetPlusBtn" class="btn" type="button">+15 ms</button>
+    </div>
+
     <div class="import-buttons">
       <label class="btn" for="folderInput">📂 DOSSIER MP3</label>
       <input type="file" id="folderInput" webkitdirectory multiple hidden>
 
       <label class="btn" for="fileInput">🎵 1 MP3</label>
       <input type="file" id="fileInput" accept=".mp3,audio/mpeg,audio/*" hidden>
+
+      <button id="cloudTracksBtn" class="btn" type="button">☁️ MES CHANSONS</button>
 
       <label class="btn" for="bgInput">🖼️ FOND IMAGE</label>
       <input type="file" id="bgInput" accept="image/*" hidden>
@@ -36,10 +44,10 @@
     <p id="trackCount">0 MP3 chargé</p>
     <ul id="trackList"></ul>
   </main>
-
   <section id="gameScreen" class="game" hidden>
     <div class="hud">
-      <button id="backToMenuBtn" class="btn" type="button">◄ MENU</button>
+      <button id="pauseBtn" class="btn" type="button">⏸ PAUSE</button>
+      <button id="backToMenuBtn" class="btn" type="button" hidden>◄ MENU</button>
       <span id="nowPlaying"></span>
       <span id="timer">0:00</span>
     </div>
@@ -49,13 +57,14 @@
         <span id="scoreEl" class="rh-live-score">0000000</span>
         <span id="liveRankEl" class="rh-rank-pill rank-SS">👑 SS</span>
       </div>
-            <div class="rh-hp-row">
+      <div class="rh-hp-row">
         <span id="hpLabel" class="rh-hp-label">HP 100%</span>
         <div class="rh-progress-bg">
           <div id="liveHpBar" class="rh-hp-fill"></div>
         </div>
       </div>
     </div>
+
     <div class="canvas-wrap">
       <div id="centerHud" class="rh-center-hud" hidden>
         <div id="comboEl" class="rh-combo-num">0</div>
@@ -64,6 +73,14 @@
       <div class="rh-center-hud" style="top: 46%;">
         <div id="judgeEl" class="rh-judge-text"></div>
       </div>
+
+      <div id="pauseOverlay" class="pause-overlay" hidden>
+        <h3>JEU EN PAUSE</h3>
+        <button id="resumeBtn" class="btn" type="button">▶ REPRENDRE</button>
+        <button id="pauseReplayBtn" class="btn" type="button">↻ REJOUER</button>
+        <button id="pauseMenuBtn" class="btn" type="button">◄ MENU</button>
+      </div>
+
       <canvas id="gameCanvas" width="420" height="620"></canvas>
     </div>
   </section>

@@ -3,9 +3,9 @@ const canvas = el('gameCanvas');
 const ctx = canvas.getContext('2d');
 
 const DIFFICULTIES = {
-  easy: { minGap: 0.34, threshold: 1.52, dbl: 0, special: 0.12, speed: 320 },
-  normal: { minGap: 0.20, threshold: 1.35, dbl: 0, special: 0.28, speed: 380 },
-  hard: { minGap: 0.13, threshold: 1.20, dbl: 0.22, special: 0.42, speed: 440 }
+  easy: { minGap: 0.32, dbl: 0, special: 0.12, speed: 320, needed: 1.25 },
+  normal: { minGap: 0.18, dbl: 0, special: 0.28, speed: 380, needed: 1.05 },
+  hard: { minGap: 0.11, dbl: 0.22, special: 0.42, speed: 440, needed: 0.92 }
 };
 
 const KEYS = ['d', 'f', 'j', 'k'];
@@ -13,6 +13,8 @@ const HIT_Y = 530;
 const LEAD_IN = 1.5;
 
 let currentDiff = 'normal';
+let audioOffsetMs = Number(localStorage.getItem('pianoMp3Offset') || 0);
+let sfxEnabled = localStorage.getItem('pianoMp3Sfx') !== 'off';
 let tracks = [];
 let audioCtx = null;
 let currentAudioBuffer = null;
@@ -23,6 +25,7 @@ let songStartTime = 0;
 let lastFrameTime = 0;
 let rafId = null;
 let isPlaying = false;
+let isPaused = false;
 let customBgImage = null;
 let pressedLanes = [false, false, false, false];
 let activePointers = new Map();
@@ -36,7 +39,19 @@ let excellentCount = 0;
 let goodCount = 0;
 let longNotesCompleted = 0;
 let judgeTimer = null;
-let sfxEnabled = localStorage.getItem('pianoMp3Sfx') !== 'off';
+
+const offsetLabel = el('offsetLabel');
+if (offsetLabel) offsetLabel.textContent = `Synchro : ${audioOffsetMs} ms`;
+
+function updateOffset(delta) {
+  audioOffsetMs = Math.max(-300, Math.min(300, audioOffsetMs + delta));
+  if (offsetLabel) offsetLabel.textContent = `Synchro : ${audioOffsetMs} ms`;
+  try { localStorage.setItem('pianoMp3Offset', String(audioOffsetMs)); } catch (_) {}
+}
+
+if (el('offsetMinusBtn')) el('offsetMinusBtn').addEventListener('click', () => updateOffset(-15));
+if (el('offsetPlusBtn')) el('offsetPlusBtn').addEventListener('click', () => updateOffset(15));
+
 const sfxBtn = el('sfxToggleBtn');
 if (sfxBtn) {
   sfxBtn.textContent = sfxEnabled ? '🔊 SONS : ON' : '🔇 SONS : OFF';
@@ -46,7 +61,6 @@ if (sfxBtn) {
     try { localStorage.setItem('pianoMp3Sfx', sfxEnabled ? 'on' : 'off'); } catch (_) {}
   });
 }
-
 
 function getRankInfo(acc) {
   if (acc >= 99) return { code: 'SS', label: '👑 SS' };
@@ -159,80 +173,116 @@ function handleFiles(fileList) {
   el('trackCount').textContent = `${tracks.length} MP3 chargé${s}`;
   renderTrackList();
 }
+async function filterBand(audioBuffer, type, freq, q = 1.0) {
+  const offline = new OfflineAudioContext(1, audioBuffer.length, audioBuffer.sampleRate);
+  const src = offline.createBufferSource();
+  src.buffer = audioBuffer;
+  const filter = offline.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  src.connect(filter);
+  filter.connect(offline.destination);
+  src.start(0);
+  const rendered = await offline.startRendering();
+  return rendered.getChannelData(0);
+}
 
-function analyzeAudioBuffer(audioBuffer) {
+async function analyzeAudioBuffer(audioBuffer) {
   const cfg = DIFFICULTIES[currentDiff];
-  const data = audioBuffer.getChannelData(0);
   const sampleRate = audioBuffer.sampleRate;
-  const step = Math.floor(sampleRate * 0.035); // Fenêtre plus fine (35 ms)
+  const step = Math.floor(sampleRate * 0.025);
   const winDur = step / sampleRate;
-  const energies = [];
 
-  for (let i = 0; i + step <= data.length; i += step) {
+  const [bassData, melodyData] = await Promise.all([
+    filterBand(audioBuffer, 'lowpass', 170),
+    filterBand(audioBuffer, 'bandpass', 1400, 0.7)
+  ]);
+
+  const getFlux = (channel) => {
+    const flux = [];
+    let prevRms = 0;
+    for (let i = 0; i + step <= channel.length; i += step) {
+      let sum = 0;
+      for (let j = 0; j < step; j++) sum += channel[i + j] * channel[i + j];
+      const rms = Math.sqrt(sum / step);
+      flux.push(Math.max(0, rms - prevRms * 0.85));
+      prevRms = rms;
+    }
+    return flux;
+  };
+
+  const bassFlux = getFlux(bassData);
+  const melFlux = getFlux(melodyData);
+
+  const localNorm = (arr, idx) => {
+    const s = Math.max(0, idx - 16);
+    const e = Math.min(arr.length, idx + 16);
+    let maxVal = 0.0001;
     let sum = 0;
-    for (let j = 0; j < step; j++) sum += data[i + j] * data[i + j];
-    energies.push(Math.sqrt(sum / step));
-  }
-
-  const avgAt = (idx) => {
-    const s = Math.max(0, idx - 6);
-    const e = Math.min(energies.length, idx + 6);
-    let total = 0;
-    for (let k = s; k < e; k++) total += energies[k];
-    return total / (e - s);
+    for (let k = s; k < e; k++) {
+      if (arr[k] > maxVal) maxVal = arr[k];
+      sum += arr[k];
+    }
+    const mean = sum / (e - s);
+    return mean > 0.0002 ? arr[idx] / Math.max(mean * 1.4, maxVal * 0.45) : 0;
   };
 
   const notes = [];
   let lastNoteTime = -1;
-  let lastLane = -1;
-  let streak = 0;
+  let currentLane = 1;
+  let direction = 1;
 
-  for (let w = 1; w < energies.length; w++) {
-    const localAvg = avgAt(w);
-    const prevEnergy = energies[w - 1];
+  for (let w = 2; w < melFlux.length - 1; w++) {
     const time = w * winDur;
+    if (time - lastNoteTime < cfg.minGap) continue;
 
-    // Détecte un pic par rapport au voisinage OU une attaque nette par rapport à l'instant précédent
-    const isPeak = energies[w] > localAvg * (cfg.threshold * 0.92);
-    const isAttack = energies[w] > prevEnergy * 1.28 && energies[w] > localAvg * 1.05;
+    const melScore = localNorm(melFlux, w);
+    const bassScore = localNorm(bassFlux, w);
+    const isMelPeak = melScore > 1.0 && melFlux[w] >= melFlux[w - 1] && melFlux[w] >= melFlux[w + 1];
+    const isBassPeak = bassScore > 1.05 && bassFlux[w] >= bassFlux[w - 1] && bassFlux[w] >= bassFlux[w + 1];
 
-    if (localAvg > 0.002 && (isPeak || isAttack) && time - lastNoteTime >= cfg.minGap) {
-      let lane = Math.floor(Math.random() * 4);
-      if (lane === lastLane && streak >= 2) lane = (lane + 1) % 4;
-      streak = lane === lastLane ? streak + 1 : 1;
-      lastLane = lane;
+    if ((isMelPeak && melScore >= cfg.needed) || (isBassPeak && bassScore >= cfg.needed)) {
+      if (Math.random() < 0.72) {
+        currentLane += direction;
+        if (currentLane > 3) { currentLane = 2; direction = -1; }
+        if (currentLane < 0) { currentLane = 1; direction = 1; }
+      } else {
+        currentLane = Math.floor(Math.random() * 4);
+      }
 
       let duration = 0;
       let next = w + 1;
-      while (next < energies.length && duration < 0.75) {
-        const nAvg = avgAt(next);
-        if (energies[next] <= nAvg * 0.8 || energies[next] > nAvg * cfg.threshold) break;
+      while (next < melFlux.length && duration < 0.7) {
+        if (localNorm(melFlux, next) > 0.9 || localNorm(bassFlux, next) > 1.0) break;
+        const idxSample = next * step;
+        if (idxSample < melodyData.length && Math.abs(melodyData[idxSample]) < 0.015) break;
         duration += winDur;
         next++;
       }
-      if (duration < 0.25) duration = 0;
+      if (duration < 0.24) duration = 0;
 
       let type = 'tap';
-      let endLane = lane;
+      let endLane = currentLane;
 
       if (duration > 0) {
         if (Math.random() < cfg.special) {
           type = 'slide';
-          const dir = lane === 0 ? 1 : lane === 3 ? -1 : Math.random() < 0.5 ? 1 : -1;
-          endLane = lane + dir;
+          const stepDir = currentLane === 0 ? 1 : currentLane === 3 ? -1 : direction;
+          endLane = currentLane + stepDir;
         } else {
           type = 'hold';
         }
-      } else if (energies[w] > localAvg * 1.45 && Math.random() < cfg.special) {
+      } else if (isBassPeak && isMelPeak && Math.random() < cfg.special) {
         type = 'flick';
       }
 
       const t = Number(time.toFixed(3));
       const d = Number(duration.toFixed(3));
-      notes.push({ time: t, lane, endLane, duration: d, type });
+      notes.push({ time: t, lane: currentLane, endLane, duration: d, type });
 
-      if (cfg.dbl > 0 && type === 'tap' && energies[w] > localAvg * 1.55 && Math.random() < cfg.dbl) {
-        const secondLane = (lane + 1 + Math.floor(Math.random() * 3)) % 4;
+      if (cfg.dbl > 0 && type === 'tap' && isBassPeak && isMelPeak && Math.random() < cfg.dbl) {
+        const secondLane = (currentLane + 2) % 4;
         notes.push({ time: t, lane: secondLane, endLane: secondLane, duration: 0, type: 'tap' });
       }
 
@@ -242,13 +292,11 @@ function analyzeAudioBuffer(audioBuffer) {
   }
   return notes;
 }
-
 function playHitSound(type) {
   if (!sfxEnabled || !audioCtx) return;
   const now = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
-
   osc.connect(gain);
   gain.connect(audioCtx.destination);
 
@@ -319,7 +367,8 @@ function updateHud() {
   const rankEl = el('liveRankEl');
   rankEl.textContent = `${info.label} ${liveAcc.toFixed(0)}%`;
   rankEl.className = `rh-rank-pill rank-${info.code}`;
-   const hpBar = el('liveHpBar');
+
+  const hpBar = el('liveHpBar');
   const hpVal = Math.max(0, Math.min(100, Math.round(hp)));
   el('hpLabel').textContent = `HP ${hpVal}%`;
   hpBar.style.width = `${hpVal}%`;
@@ -338,6 +387,53 @@ function changeHp(amount) {
   if (hp <= 0) triggerGameOver();
 }
 
+async function pauseGame() {
+  if (!isPlaying || isPaused) return;
+  isPaused = true;
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  pressedLanes = [false, false, false, false];
+  activePointers.clear();
+  if (audioCtx && audioCtx.state === 'running') {
+    await audioCtx.suspend();
+  }
+  el('pauseOverlay').hidden = false;
+}
+
+async function resumeGame() {
+  if (!isPlaying || !isPaused) return;
+  el('pauseOverlay').hidden = true;
+  if (audioCtx && audioCtx.state === 'suspended') {
+    await audioCtx.resume();
+  }
+  lastFrameTime = audioCtx.currentTime;
+  isPaused = false;
+  rafId = requestAnimationFrame(drawFrame);
+}
+
+function stopAudio() {
+  isPlaying = false;
+  isPaused = false;
+  if (el('pauseOverlay')) el('pauseOverlay').hidden = true;
+  if (rafId !== null) cancelAnimationFrame(rafId);
+  rafId = null;
+  if (currentSource) {
+    currentSource.onended = null;
+    try { currentSource.stop(); } catch (_) {}
+    currentSource.disconnect();
+    currentSource = null;
+  }
+}
+
+function goToMenu() {
+  stopAudio();
+  renderTrackList();
+  el('gameScreen').hidden = true;
+  el('resultScreen').hidden = true;
+  el('menuScreen').hidden = false;
+}
 
 function triggerGameOver() {
   stopAudio();
@@ -355,26 +451,6 @@ function triggerGameOver() {
 
   el('gameScreen').hidden = true;
   el('resultScreen').hidden = false;
-}
-
-function stopAudio() {
-  isPlaying = false;
-  if (rafId !== null) cancelAnimationFrame(rafId);
-  rafId = null;
-  if (currentSource) {
-    currentSource.onended = null;
-    try { currentSource.stop(); } catch (_) {}
-    currentSource.disconnect();
-    currentSource = null;
-  }
-}
-
-function goToMenu() {
-  stopAudio();
-  renderTrackList();
-  el('gameScreen').hidden = true;
-  el('resultScreen').hidden = true;
-  el('menuScreen').hidden = false;
 }
 
 function showResults() {
@@ -401,7 +477,11 @@ function showResults() {
 function registerHit(target, songTime) {
   const diff = Math.abs(target.time - songTime);
   target.hit = true;
-    if (diff <= 0.045) {
+  combo++;
+  if (combo > maxCombo) maxCombo = combo;
+  if (target.duration > 0) target.holding = true;
+
+  if (diff <= 0.045) {
     score += 400;
     marvelousCount++;
     showJudge('MARVELOUS!', '#e879f9');
@@ -421,18 +501,15 @@ function registerHit(target, songTime) {
     playHitSound('good');
     changeHp(currentDiff === 'hard' ? -2 : 0);
   }
-  combo++;
-  if (combo > maxCombo) maxCombo = combo;
+
   if (combo > 0 && combo % 15 === 0 && hp < 100) {
     changeHp(6);
     showJudge(`💚 +6 HP (${combo} COMBO)`, '#4ade80');
   }
-  if (target.duration > 0) target.holding = true;
-  updateHud();
 }
 
 function pressLane(lane, fromKeyboard = false) {
-  if (!isPlaying || lane < 0 || lane > 3 || pressedLanes[lane]) return;
+  if (!isPlaying || isPaused || lane < 0 || lane > 3 || pressedLanes[lane]) return;
   pressedLanes[lane] = true;
 
   const songTime = audioCtx.currentTime - songStartTime;
@@ -445,7 +522,7 @@ function pressLane(lane, fromKeyboard = false) {
 }
 
 function triggerFlick(lane) {
-  if (!isPlaying || lane < 0 || lane > 3) return;
+  if (!isPlaying || isPaused || lane < 0 || lane > 3) return;
   const songTime = audioCtx.currentTime - songStartTime;
   const target = sessionNotes.find((n) => {
     return !n.hit && !n.missed && n.type === 'flick' && Math.abs(n.lane - lane) <= 1 && Math.abs(n.time - songTime) <= 0.17;
@@ -467,7 +544,7 @@ function releaseLane(lane) {
       if (songTime >= note.time + note.duration - 0.14 && !note.longDone) {
         note.longDone = true;
         longNotesCompleted++;
-     changeHp(2.5);
+        changeHp(2.5);
       }
     }
   });
@@ -479,7 +556,7 @@ function getExpectedSlideLane(note, songTime) {
   return Math.round(note.lane + (note.endLane - note.lane) * progress);
 }
 function drawFrame() {
-  if (!isPlaying) return;
+  if (!isPlaying || isPaused) return;
   const now = audioCtx.currentTime;
   const dt = Math.max(0, Math.min(0.05, now - lastFrameTime));
   lastFrameTime = now;
@@ -495,31 +572,33 @@ function drawFrame() {
   const speed = DIFFICULTIES[currentDiff].speed;
   const laneW = canvas.width / 4;
 
-  sessionNotes.forEach((note) => {
+  for (let idx = 0; idx < sessionNotes.length; idx++) {
+    const note = sessionNotes[idx];
     if (!note.hit && !note.missed && songTime - note.time > 0.17) {
       note.missed = true;
       combo = 0;
       showJudge('MISS', '#ff4d6d');
       playHitSound('miss');
-   const penalty = currentDiff === 'hard' ? -28 : currentDiff === 'normal' ? -22 : -18;
-   changeHp(penalty);
-      updateHud();
+      const penalty = currentDiff === 'hard' ? -28 : currentDiff === 'normal' ? -22 : -18;
+      changeHp(penalty);
+      if (!isPlaying) return;
     }
     if (note.holding) {
       const expectedLane = getExpectedSlideLane(note, songTime);
       const isHeld = pressedLanes[expectedLane] || pressedLanes[note.lane] || pressedLanes[note.endLane];
       if (isHeld && songTime < note.time + note.duration) {
         score += dt * 150;
-     if (hp < 100) changeHp(dt * 1.5);
+        if (hp < 100) changeHp(dt * 1.5);
       } else {
         note.holding = false;
         if (!note.longDone && songTime >= note.time + note.duration - 0.14) {
           note.longDone = true;
           longNotesCompleted++;
+          changeHp(2.5);
         }
       }
     }
-  });
+  }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -607,9 +686,9 @@ function drawFrame() {
   rafId = requestAnimationFrame(drawFrame);
 }
 
-function startGame() {
+async function startGame() {
   stopAudio();
-  const baseNotes = analyzeAudioBuffer(currentAudioBuffer);
+  const baseNotes = await analyzeAudioBuffer(currentAudioBuffer);
   sessionNotes = baseNotes.map((n) => ({
     ...n, hit: false, missed: false, holding: false, longDone: false
   }));
@@ -637,7 +716,7 @@ function startGame() {
   source.buffer = currentAudioBuffer;
   source.connect(audioCtx.destination);
 
-  songStartTime = audioCtx.currentTime + LEAD_IN;
+  songStartTime = audioCtx.currentTime + LEAD_IN + (audioOffsetMs / 1000);
   lastFrameTime = audioCtx.currentTime;
   currentSource = source;
   isPlaying = true;
@@ -651,7 +730,9 @@ async function selectTrack(file) {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') await audioCtx.resume();
-    const buf = await file.arrayBuffer();
+    const buf = file.isCloud
+      ? await (await fetch(file.url)).arrayBuffer()
+      : await file.arrayBuffer();
     currentAudioBuffer = await audioCtx.decodeAudioData(buf);
     currentTitle = file.name.replace(/\.mp3$/i, '');
   } catch (err) {
@@ -662,7 +743,32 @@ async function selectTrack(file) {
   startGame();
 }
 
+async function loadCloudTracks() {
+  el('trackCount').textContent = 'Chargement de la playlist en ligne...';
+  try {
+    const res = await fetch('./songs/liste.json?t=' + Date.now());
+    if (!res.ok) throw new Error('Liste introuvable');
+    const names = await res.json();
+    tracks = names.map((name) => ({
+      name,
+      url: `./songs/${encodeURIComponent(name)}`,
+      isCloud: true
+    }));
+    const s = tracks.length > 1 ? 's' : '';
+    el('trackCount').textContent = `${tracks.length} chanson${s} en ligne`;
+    renderTrackList();
+  } catch (err) {
+    el('trackCount').textContent = 'Aucune playlist en ligne trouvée.';
+    console.error(err);
+  }
+}
+
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+    if (isPaused) resumeGame();
+    else if (isPlaying) pauseGame();
+    return;
+  }
   const lane = KEYS.indexOf(e.key.toLowerCase());
   if (lane === -1) return;
   e.preventDefault();
@@ -716,9 +822,15 @@ window.addEventListener('pointercancel', endPointer);
 
 el('folderInput').addEventListener('change', (e) => handleFiles(e.target.files));
 el('fileInput').addEventListener('change', (e) => handleFiles(e.target.files));
+if (el('cloudTracksBtn')) el('cloudTracksBtn').addEventListener('click', loadCloudTracks);
 el('backToMenuBtn').addEventListener('click', goToMenu);
+el('pauseBtn').addEventListener('click', pauseGame);
+el('resumeBtn').addEventListener('click', resumeGame);
+el('pauseReplayBtn').addEventListener('click', startGame);
+el('pauseMenuBtn').addEventListener('click', goToMenu);
 el('replayBtn').addEventListener('click', startGame);
 el('resultMenuBtn').addEventListener('click', goToMenu);
+
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
@@ -740,4 +852,3 @@ if (el('installBtn')) {
     el('installBtn').hidden = true;
   });
 }
-
