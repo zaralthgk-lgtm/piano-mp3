@@ -158,3 +158,40 @@ body {
   background: #1c1c26;
   border-radius: 6px;
 }
+#trackList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.track-badge {
+  min-width: 58px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1.2;
+  background: #242430;
+  color: #7a7a8c;
+  flex-shrink: 0;
+}
+
+.track-badge small {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.rank-D { background: rgba(239, 68, 68, 0.2); color: #ff4d4d; border: 1px solid #ff4d4d; }
+.rank-C { background: rgba(249, 115, 22, 0.2); color: #ff9f1c; border: 1px solid #ff9f1c; }
+.rank-B { background: rgba(34, 197, 94, 0.2); color: #2ec4b6; border: 1px solid #2ec4b6; }
+.rank-A { background: rgba(21, 128, 61, 0.35); color: #16a34a; border: 1px solid #15803d; }
+.rank-S { background: rgba(168, 85, 247, 0.22); color: #c084fc; border: 1px solid #a855f7; }
+.rank-SS { background: rgba(168, 85, 247, 0.35); color: #e879f9; border: 1px solid #c084fc; box-shadow: 0 0 8px rgba(168, 85, 247, 0.5); }
+
+.track-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
