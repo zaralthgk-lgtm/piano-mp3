@@ -164,7 +164,7 @@ function analyzeAudioBuffer(audioBuffer) {
   const cfg = DIFFICULTIES[currentDiff];
   const data = audioBuffer.getChannelData(0);
   const sampleRate = audioBuffer.sampleRate;
-  const step = Math.floor(sampleRate * 0.05);
+  const step = Math.floor(sampleRate * 0.035); // Fenêtre plus fine (35 ms)
   const winDur = step / sampleRate;
   const energies = [];
 
@@ -175,22 +175,28 @@ function analyzeAudioBuffer(audioBuffer) {
   }
 
   const avgAt = (idx) => {
-    const s = Math.max(0, idx - 10);
-    const e = Math.min(energies.length, idx + 10);
+    const s = Math.max(0, idx - 6);
+    const e = Math.min(energies.length, idx + 6);
     let total = 0;
     for (let k = s; k < e; k++) total += energies[k];
     return total / (e - s);
   };
 
   const notes = [];
-  let lastEnd = -1;
+  let lastNoteTime = -1;
   let lastLane = -1;
   let streak = 0;
 
-  for (let w = 0; w < energies.length; w++) {
+  for (let w = 1; w < energies.length; w++) {
     const localAvg = avgAt(w);
+    const prevEnergy = energies[w - 1];
     const time = w * winDur;
-    if (localAvg > 0.01 && energies[w] > localAvg * cfg.threshold && time - lastEnd >= cfg.minGap) {
+
+    // Détecte un pic par rapport au voisinage OU une attaque nette par rapport à l'instant précédent
+    const isPeak = energies[w] > localAvg * (cfg.threshold * 0.92);
+    const isAttack = energies[w] > prevEnergy * 1.28 && energies[w] > localAvg * 1.05;
+
+    if (localAvg > 0.002 && (isPeak || isAttack) && time - lastNoteTime >= cfg.minGap) {
       let lane = Math.floor(Math.random() * 4);
       if (lane === lastLane && streak >= 2) lane = (lane + 1) % 4;
       streak = lane === lastLane ? streak + 1 : 1;
@@ -198,9 +204,9 @@ function analyzeAudioBuffer(audioBuffer) {
 
       let duration = 0;
       let next = w + 1;
-      while (next < energies.length && duration < 1.1) {
+      while (next < energies.length && duration < 0.75) {
         const nAvg = avgAt(next);
-        if (energies[next] <= nAvg * 0.75 || energies[next] > nAvg * cfg.threshold) break;
+        if (energies[next] <= nAvg * 0.8 || energies[next] > nAvg * cfg.threshold) break;
         duration += winDur;
         next++;
       }
@@ -217,7 +223,7 @@ function analyzeAudioBuffer(audioBuffer) {
         } else {
           type = 'hold';
         }
-      } else if (energies[w] > localAvg * 1.6 && Math.random() < cfg.special) {
+      } else if (energies[w] > localAvg * 1.45 && Math.random() < cfg.special) {
         type = 'flick';
       }
 
@@ -225,12 +231,12 @@ function analyzeAudioBuffer(audioBuffer) {
       const d = Number(duration.toFixed(3));
       notes.push({ time: t, lane, endLane, duration: d, type });
 
-      if (cfg.dbl > 0 && type === 'tap' && energies[w] > localAvg * 1.65 && Math.random() < cfg.dbl) {
+      if (cfg.dbl > 0 && type === 'tap' && energies[w] > localAvg * 1.55 && Math.random() < cfg.dbl) {
         const secondLane = (lane + 1 + Math.floor(Math.random() * 3)) % 4;
         notes.push({ time: t, lane: secondLane, endLane: secondLane, duration: 0, type: 'tap' });
       }
 
-      lastEnd = time + duration;
+      lastNoteTime = time;
       if (duration > 0) w = next - 1;
     }
   }
