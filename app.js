@@ -746,19 +746,26 @@ async function selectTrack(file) {
 async function loadCloudTracks() {
   el('trackCount').textContent = 'Chargement de la playlist en ligne...';
   try {
-    const res = await fetch('./songs/liste.json?t=' + Date.now());
-    if (!res.ok) throw new Error('Liste introuvable');
+    let basePath = './';
+    let res = await fetch('./liste.json?t=' + Date.now());
+    if (!res.ok) {
+      basePath = './songs/';
+      res = await fetch('./songs/liste.json?t=' + Date.now());
+    }
+    if (!res.ok) throw new Error('Fichier liste.json introuvable (404)');
+
     const names = await res.json();
     tracks = names.map((name) => ({
       name,
-      url: `./songs/${encodeURIComponent(name)}`,
+      url: `${basePath}${encodeURIComponent(name)}`,
       isCloud: true
     }));
+
     const s = tracks.length > 1 ? 's' : '';
     el('trackCount').textContent = `${tracks.length} chanson${s} en ligne`;
     renderTrackList();
   } catch (err) {
-    el('trackCount').textContent = 'Aucune playlist en ligne trouvée.';
+    el('trackCount').textContent = `Erreur playlist : ${err.message}`;
     console.error(err);
   }
 }
