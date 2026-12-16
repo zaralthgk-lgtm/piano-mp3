@@ -36,6 +36,17 @@ let excellentCount = 0;
 let goodCount = 0;
 let longNotesCompleted = 0;
 let judgeTimer = null;
+let sfxEnabled = localStorage.getItem('pianoMp3Sfx') !== 'off';
+const sfxBtn = el('sfxToggleBtn');
+if (sfxBtn) {
+  sfxBtn.textContent = sfxEnabled ? '🔊 SONS : ON' : '🔇 SONS : OFF';
+  sfxBtn.addEventListener('click', () => {
+    sfxEnabled = !sfxEnabled;
+    sfxBtn.textContent = sfxEnabled ? '🔊 SONS : ON' : '🔇 SONS : OFF';
+    try { localStorage.setItem('pianoMp3Sfx', sfxEnabled ? 'on' : 'off'); } catch (_) {}
+  });
+}
+
 
 function getRankInfo(acc) {
   if (acc >= 99) return { code: 'SS', label: '👑 SS' };
@@ -225,6 +236,51 @@ function analyzeAudioBuffer(audioBuffer) {
   }
   return notes;
 }
+
+function playHitSound(type) {
+  if (!sfxEnabled || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (type === 'flick') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(1950, now + 0.085);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  } else if (type === 'marvelous') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1050, now);
+    osc.frequency.exponentialRampToValueAtTime(1550, now + 0.055);
+    gain.gain.setValueAtTime(0.20, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  } else if (type === 'good') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(540, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.06);
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  } else if (type === 'miss') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.11);
+    gain.gain.setValueAtTime(0.10, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+}
+
 function showJudge(label, color) {
   const j = el('judgeEl');
   j.textContent = label;
@@ -335,19 +391,25 @@ function showResults() {
 function registerHit(target, songTime) {
   const diff = Math.abs(target.time - songTime);
   target.hit = true;
-  if (diff <= 0.045) {
+    if (diff <= 0.045) {
     score += 400;
     marvelousCount++;
     showJudge('MARVELOUS!', '#e879f9');
+    playHitSound(target.type === 'flick' ? 'flick' : 'marvelous');
     navigator.vibrate?.(15);
+    changeHp(1.5);
   } else if (diff <= 0.095) {
     score += 250;
     excellentCount++;
     showJudge('EXCELLENT', '#00ffcc');
+    playHitSound(target.type === 'flick' ? 'flick' : 'marvelous');
+    changeHp(0.8);
   } else {
     score += 120;
     goodCount++;
     showJudge('GOOD', '#ffd166');
+    playHitSound('good');
+    changeHp(currentDiff === 'hard' ? -2 : 0);
   }
   combo++;
   if (combo > maxCombo) maxCombo = combo;
@@ -423,6 +485,7 @@ function drawFrame() {
       note.missed = true;
       combo = 0;
       showJudge('MISS', '#ff4d6d');
+      playHitSound('miss');
    const penalty = currentDiff === 'hard' ? -28 : currentDiff === 'normal' ? -22 : -18;
    changeHp(penalty);
       updateHud();
