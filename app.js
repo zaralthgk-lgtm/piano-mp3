@@ -324,10 +324,14 @@ function changeHp(amount) {
   if (!isPlaying) return;
   hp = Math.max(0, Math.min(100, hp + amount));
   updateHud();
-  if (hp <= 0) {
-    triggerGameOver();
+  if (amount >= 2 && hp < 100) {
+    const lbl = el('hpLabel');
+    lbl.classList.add('rh-hp-heal');
+    setTimeout(() => lbl.classList.remove('rh-hp-heal'), 400);
   }
+  if (hp <= 0) triggerGameOver();
 }
+
 
 function triggerGameOver() {
   stopAudio();
@@ -413,6 +417,10 @@ function registerHit(target, songTime) {
   }
   combo++;
   if (combo > maxCombo) maxCombo = combo;
+  if (combo > 0 && combo % 15 === 0 && hp < 100) {
+    changeHp(6);
+    showJudge(`💚 +6 HP (${combo} COMBO)`, '#4ade80');
+  }
   if (target.duration > 0) target.holding = true;
   updateHud();
 }
@@ -453,6 +461,7 @@ function releaseLane(lane) {
       if (songTime >= note.time + note.duration - 0.14 && !note.longDone) {
         note.longDone = true;
         longNotesCompleted++;
+     changeHp(2.5);
       }
     }
   });
@@ -495,6 +504,7 @@ function drawFrame() {
       const isHeld = pressedLanes[expectedLane] || pressedLanes[note.lane] || pressedLanes[note.endLane];
       if (isHeld && songTime < note.time + note.duration) {
         score += dt * 150;
+     if (hp < 100) changeHp(dt * 1.5);
       } else {
         note.holding = false;
         if (!note.longDone && songTime >= note.time + note.duration - 0.14) {
@@ -703,3 +713,25 @@ el('fileInput').addEventListener('change', (e) => handleFiles(e.target.files));
 el('backToMenuBtn').addEventListener('click', goToMenu);
 el('replayBtn').addEventListener('click', startGame);
 el('resultMenuBtn').addEventListener('click', goToMenu);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = el('installBtn');
+  if (btn) btn.hidden = false;
+});
+
+if (el('installBtn')) {
+  el('installBtn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    el('installBtn').hidden = true;
+  });
+}
+
