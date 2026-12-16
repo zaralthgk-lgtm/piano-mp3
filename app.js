@@ -333,22 +333,29 @@ function drawFrame() {
   ctx.lineTo(canvas.width, HIT_Y);
   ctx.stroke();
 
-  sessionNotes.forEach((note) => {
+   sessionNotes.forEach((note) => {
     if (note.hit && !note.holding) return;
     const yHead = note.holding ? HIT_Y : HIT_Y - (note.time - songTime) * speed;
-    const x = note.lane * laneW + 10;
-    const w = laneW - 20;
+    const x = note.lane * laneW + 4;
+    const w = laneW - 8;
+    const tileHeight = 110;
 
     if (note.duration > 0) {
       const yTail = HIT_Y - (note.time + note.duration - songTime) * speed;
-      if (yHead > -30 && yTail < canvas.height + 30) {
-        ctx.fillStyle = note.holding ? 'rgba(0, 255, 204, 0.85)' : 'rgba(0, 255, 204, 0.5)';
-        ctx.fillRect(x + 12, yTail, w - 24, Math.max(0, yHead - yTail));
+      if (yHead > -tileHeight && yTail < canvas.height + 30) {
+        ctx.fillStyle = note.holding ? 'rgba(0, 255, 204, 0.85)' : 'rgba(0, 255, 204, 0.45)';
+        ctx.fillRect(x, yTail, w, Math.max(0, yHead - yTail));
+        ctx.strokeStyle = '#00ffcc';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, yTail, w, Math.max(0, yHead - yTail));
       }
     }
-    if (!note.hit && yHead > -30 && yHead < canvas.height + 30) {
-      ctx.fillStyle = note.missed ? '#555568' : note.duration > 0 ? '#00ffcc' : '#ffffff';
-      ctx.fillRect(x, yHead - 18, w, 22);
+    if (!note.hit && yHead > -tileHeight && yHead < canvas.height + 30) {
+      ctx.fillStyle = note.missed ? '#444455' : note.duration > 0 ? '#00ffcc' : '#ffffff';
+      ctx.fillRect(x, yHead - tileHeight, w, tileHeight);
+      ctx.strokeStyle = '#0d0d12';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, yHead - tileHeight, w, tileHeight);
     }
   });
 
