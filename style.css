@@ -26,11 +26,7 @@ body {
   height: fit-content;
 }
 
-.difficulty-bar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
+.difficulty-bar { display: flex; gap: 8px; margin-bottom: 14px; }
 
 .diff-btn {
   flex: 1;
@@ -50,11 +46,7 @@ body {
   background: rgba(0, 255, 204, 0.12);
 }
 
-.import-buttons {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+.import-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .btn {
   padding: 10px 14px;
@@ -69,15 +61,12 @@ body {
 
 .btn:hover { border-color: #00ffcc; }
 
-#trackList {
-  list-style: none;
-  padding: 0;
-  margin-top: 16px;
-  display: grid;
-  gap: 8px;
-}
+#trackList { list-style: none; padding: 0; margin-top: 16px; display: grid; gap: 8px; }
 
 #trackList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 10px 14px;
   background: rgba(24, 24, 32, 0.9);
   border: 1px solid #2e2e3a;
@@ -86,83 +75,6 @@ body {
 }
 
 #trackList li:hover { border-color: #00ffcc; }
-
-.game {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  max-width: 440px;
-}
-
-.hud, .stats-bar {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 14px;
-  background: rgba(13, 13, 18, 0.86);
-  padding: 8px 12px;
-  border-radius: 8px;
-  box-sizing: border-box;
-}
-
-#nowPlaying {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 210px;
-}
-
-#judgeEl {
-  min-width: 82px;
-  text-align: right;
-  font-weight: 700;
-  color: #00ffcc;
-}
-
-#gameCanvas {
-  width: 100%;
-  max-width: 420px;
-  background: rgba(20, 20, 28, 0.88);
-  border: 2px solid #d4d4dc;
-  border-radius: 10px;
-  touch-action: none;
-}
-
-.results {
-  border: 2px solid #d4d4dc;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.rank { font-size: 56px; font-weight: 900; color: #00ffcc; }
-
-.result-stats {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  width: 100%;
-  display: grid;
-  gap: 8px;
-}
-
-.result-stats li {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 12px;
-  background: #1c1c26;
-  border-radius: 6px;
-}
-#trackList li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 
 .track-badge {
   min-width: 58px;
@@ -177,11 +89,7 @@ body {
   flex-shrink: 0;
 }
 
-.track-badge small {
-  display: block;
-  font-size: 10px;
-  font-weight: 600;
-}
+.track-badge small { display: block; font-size: 10px; font-weight: 600; }
 
 .rank-D { background: rgba(239, 68, 68, 0.2); color: #ff4d4d; border: 1px solid #ff4d4d; }
 .rank-C { background: rgba(249, 115, 22, 0.2); color: #ff9f1c; border: 1px solid #ff9f1c; }
@@ -190,8 +98,340 @@ body {
 .rank-S { background: rgba(168, 85, 247, 0.22); color: #c084fc; border: 1px solid #a855f7; }
 .rank-SS { background: rgba(168, 85, 247, 0.35); color: #e879f9; border: 1px solid #c084fc; box-shadow: 0 0 8px rgba(168, 85, 247, 0.5); }
 
-.track-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.track-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.game {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.hud {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  background: rgba(13, 13, 18, 0.86);
+  padding: 8px 12px;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+#nowPlaying { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+
+.rh-top-bar {
+  width: 100%;
+  background: rgba(13, 13, 18, 0.9);
+  border: 1px solid #2e2e3a;
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rh-score-row { display: flex; justify-content: space-between; align-items: center; }
+
+.rh-live-score {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.rh-rank-pill { padding: 4px 12px; border-radius: 20px; font-weight: 900; font-size: 14px; }
+.rh-progress-bg { width: 100%; height: 6px; background: #22222e; border-radius: 99px; overflow: hidden; }
+.rh-progress-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #60a5fa, #c084fc, #e879f9); transition: width 0.15s ease; }
+
+.canvas-wrap { position: relative; width: 100%; max-width: 420px; }
+
+.rh-center-hud {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rh-combo-num {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 0 18px rgba(192, 132, 252, 0.7);
+  transition: transform 0.08s ease;
+}
+
+.rh-combo-label { font-size: 11px; font-weight: 800; letter-spacing: 3px; color: #a1a1b5; margin-top: 2px; }
+.rh-judge-text { margin-top: 8px; font-size: 22px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9); transition: transform 0.08s ease; }
+.rh-pop { transform: scale(1.22); }
+
+#gameCanvas {
+  width: 100%;
+  max-width: 420px;
+  background: rgba(20, 20, 28, 0.88);
+  border: 2px solid #d4d4dc;
+  border-radius: 10px;
+  touch-action: none;
+  display: block;
+}
+
+.results { border: 2px solid #d4d4dc; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.rank { font-size: 56px; font-weight: 900; }
+.result-stats { list-style: none; padding: 0; margin: 0; width: 100%; display: grid; gap: 8px; }
+.result-stats li { display: flex; justify-content: space-between; padding: 8px 12px; background: #1c1c26; border-radius: 6px; }
+function drawFrame() {
+  if (!isPlaying) return;
+  const now = audioCtx.currentTime;
+  const dt = Math.max(0, Math.min(0.05, now - lastFrameTime));
+  lastFrameTime = now;
+
+  const songTime = now - songStartTime;
+  const safeSec = Math.max(0, Math.floor(songTime));
+  el('timer').textContent = `${Math.floor(safeSec / 60)}:${String(safeSec % 60).padStart(2, '0')}`;
+
+  displayedScore += (score - displayedScore) * 0.25;
+  if (Math.abs(score - displayedScore) < 1) displayedScore = score;
+  el('scoreEl').textContent = String(Math.floor(displayedScore)).padStart(7, '0');
+
+  const speed = DIFFICULTIES[currentDiff].speed;
+  const laneW = canvas.width / 4;
+
+  sessionNotes.forEach((note) => {
+    if (!note.hit && !note.missed && songTime - note.time > 0.17) {
+      note.missed = true;
+      combo = 0;
+      showJudge('MISS', '#ff4d6d');
+      updateHud();
+    }
+    if (note.holding) {
+      const expectedLane = getExpectedSlideLane(note, songTime);
+      const isHeld = pressedLanes[expectedLane] || pressedLanes[note.lane] || pressedLanes[note.endLane];
+      if (isHeld && songTime < note.time + note.duration) {
+        score += dt * 150;
+      } else {
+        note.holding = false;
+        if (!note.longDone && songTime >= note.time + note.duration - 0.14) {
+          note.longDone = true;
+          longNotesCompleted++;
+        }
+      }
+    }
+  });
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (customBgImage) {
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    const scale = Math.max(canvas.width / customBgImage.width, canvas.height / customBgImage.height);
+    const w = customBgImage.width * scale;
+    const h = customBgImage.height * scale;
+    ctx.drawImage(customBgImage, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    ctx.restore();
+  }
+
+  for (let i = 0; i < 4; i++) {
+    if (pressedLanes[i]) {
+      ctx.fillStyle = 'rgba(0, 255, 204, 0.22)';
+      ctx.fillRect(i * laneW, 0, laneW, canvas.height);
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.strokeRect(i * laneW, 0, laneW, canvas.height);
+    ctx.fillStyle = pressedLanes[i] ? '#00ffcc' : '#d4d4dc';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(KEYS[i].toUpperCase(), i * laneW + laneW / 2, HIT_Y + 42);
+  }
+
+  ctx.strokeStyle = '#00ffcc';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, HIT_Y);
+  ctx.lineTo(canvas.width, HIT_Y);
+  ctx.stroke();
+
+  sessionNotes.forEach((note) => {
+    if (note.hit && !note.holding) return;
+    const yHead = note.holding ? HIT_Y : HIT_Y - (note.time - songTime) * speed;
+    const pad = 6;
+    const w = laneW - pad * 2;
+    const xStart = note.lane * laneW + pad;
+    const xEnd = note.endLane * laneW + pad;
+
+    if (note.duration > 0) {
+      const yTail = HIT_Y - (note.time + note.duration - songTime) * speed;
+      if (yHead > -30 && yTail < canvas.height + 30) {
+        const curX = note.holding && note.type === 'slide'
+          ? xStart + (xEnd - xStart) * Math.max(0, Math.min(1, (songTime - note.time) / note.duration))
+          : xStart;
+
+        ctx.beginPath();
+        ctx.moveTo(curX, yHead);
+        ctx.lineTo(curX + w, yHead);
+        ctx.lineTo(xEnd + w, yTail);
+        ctx.lineTo(xEnd, yTail);
+        ctx.closePath();
+
+        ctx.fillStyle = note.type === 'slide' ? 'rgba(192, 132, 252, 0.55)' : 'rgba(0, 255, 204, 0.45)';
+        ctx.fill();
+        ctx.strokeStyle = note.type === 'slide' ? '#c084fc' : '#00ffcc';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    if (!note.hit && yHead > -30 && yHead < canvas.height + 30) {
+      const h = 24;
+      ctx.fillStyle = note.missed ? '#444455'
+        : note.type === 'flick' ? '#ff4d94'
+        : note.type === 'slide' ? '#c084fc'
+        : note.type === 'hold' ? '#00ffcc'
+        : '#60a5fa';
+      ctx.fillRect(xStart, yHead - h, w, h);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(xStart, yHead - h, w, h);
+
+      if (note.type === 'flick') {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('▲', xStart + w / 2, yHead - 6);
+      }
+    }
+  });
+
+  rafId = requestAnimationFrame(drawFrame);
+}
+
+function startGame() {
+  stopAudio();
+  const baseNotes = analyzeAudioBuffer(currentAudioBuffer);
+  sessionNotes = baseNotes.map((n) => ({
+    ...n, hit: false, missed: false, holding: false, longDone: false
+  }));
+
+  score = 0;
+  displayedScore = 0;
+  combo = 0;
+  maxCombo = 0;
+  marvelousCount = 0;
+  excellentCount = 0;
+  goodCount = 0;
+  longNotesCompleted = 0;
+  pressedLanes = [false, false, false, false];
+  activePointers.clear();
+  el('judgeEl').textContent = '';
+  updateHud();
+
+  el('nowPlaying').textContent = currentTitle;
+  el('menuScreen').hidden = true;
+  el('resultScreen').hidden = true;
+  el('gameScreen').hidden = false;
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = currentAudioBuffer;
+  source.connect(audioCtx.destination);
+
+  songStartTime = audioCtx.currentTime + LEAD_IN;
+  lastFrameTime = audioCtx.currentTime;
+  currentSource = source;
+  isPlaying = true;
+  source.onended = () => { if (isPlaying) showResults(); };
+  source.start(songStartTime);
+  rafId = requestAnimationFrame(drawFrame);
+}
+
+async function selectTrack(file) {
+  el('trackCount').textContent = `Analyse de « ${file.name} »...`;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    const buf = await file.arrayBuffer();
+    currentAudioBuffer = await audioCtx.decodeAudioData(buf);
+    currentTitle = file.name.replace(/\.mp3$/i, '');
+  } catch (err) {
+    el('trackCount').textContent = 'Impossible de décoder ce fichier audio.';
+    console.error(err);
+    return;
+  }
+  startGame();
+}
+
+window.addEventListener('keydown', (e) => {
+  const lane = KEYS.indexOf(e.key.toLowerCase());
+  if (lane === -1) return;
+  e.preventDefault();
+  if (!e.repeat) pressLane(lane, true);
+});
+
+window.addEventListener('keyup', (e) => {
+  const lane = KEYS.indexOf(e.key.toLowerCase());
+  if (lane !== -1) { e.preventDefault(); releaseLane(lane); }
+});
+
+function laneFromClientX(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  return Math.max(0, Math.min(3, Math.floor(((clientX - rect.left) / rect.width) * 4)));
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  const lane = laneFromClientX(e.clientX);
+  activePointers.set(e.pointerId, { lane, x: e.clientX, y: e.clientY, flicked: false });
+  pressLane(lane, false);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const ptr = activePointers.get(e.pointerId);
+  if (!ptr) return;
+
+  const dist = Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y);
+  if (!ptr.flicked && dist > 26) {
+    ptr.flicked = true;
+    triggerFlick(ptr.lane);
+  }
+
+  const newLane = laneFromClientX(e.clientX);
+  if (newLane !== ptr.lane) {
+    releaseLane(ptr.lane);
+    ptr.lane = newLane;
+    pressedLanes[newLane] = true;
+  }
+});
+
+function endPointer(e) {
+  const ptr = activePointers.get(e.pointerId);
+  if (ptr) {
+    releaseLane(ptr.lane);
+    activePointers.delete(e.pointerId);
+  }
+}
+
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+
+el('folderInput').addEventListener('change', (e) => handleFiles(e.target.files));
+el('fileInput').addEventListener('change', (e) => handleFiles(e.target.files));
+el('backToMenuBtn').addEventListener('click', goToMenu);
+el('replayBtn').addEventListener('click', startGame);
+el('resultMenuBtn').addEventListener('click', goToMenu);
+.rank-FAIL {
+  background: rgba(148, 163, 184, 0.18);
+  color: #94a3b8;
+  border: 1px solid #64748b;
+  font-size: 38px;
 }

@@ -12,7 +12,7 @@
   <main id="menuScreen" class="menu">
     <h1>PIANO MP3</h1>
 
-       <div class="difficulty-bar">
+    <div class="difficulty-bar">
       <button class="diff-btn" data-diff="easy" type="button">FACILE</button>
       <button class="diff-btn active" data-diff="normal" type="button">NORMAL</button>
       <button class="diff-btn" data-diff="hard" type="button">DIFFICILE</button>
@@ -43,13 +43,28 @@
       <span id="timer">0:00</span>
     </div>
 
-    <div class="stats-bar">
-      <span>SCORE <strong id="scoreEl">000000</strong></span>
-      <span>COMBO <strong id="comboEl">0</strong></span>
-      <span id="judgeEl"></span>
+    <div class="rh-top-bar">
+      <div class="rh-score-row">
+        <span id="scoreEl" class="rh-live-score">0000000</span>
+        <span id="liveRankEl" class="rh-rank-pill rank-SS">👑 SS</span>
+      </div>
+            <div class="rh-hp-row">
+        <span id="hpLabel" class="rh-hp-label">HP 100%</span>
+        <div class="rh-progress-bg">
+          <div id="liveHpBar" class="rh-hp-fill"></div>
+        </div>
+      </div>
     </div>
-
-    <canvas id="gameCanvas" width="420" height="620"></canvas>
+    <div class="canvas-wrap">
+      <div id="centerHud" class="rh-center-hud" hidden>
+        <div id="comboEl" class="rh-combo-num">0</div>
+        <div class="rh-combo-label">COMBO</div>
+      </div>
+      <div class="rh-center-hud" style="top: 46%;">
+        <div id="judgeEl" class="rh-judge-text"></div>
+      </div>
+      <canvas id="gameCanvas" width="420" height="620"></canvas>
+    </div>
   </section>
 
   <section id="resultScreen" class="results" hidden>

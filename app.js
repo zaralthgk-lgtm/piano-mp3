@@ -27,6 +27,8 @@ let customBgImage = null;
 let pressedLanes = [false, false, false, false];
 let activePointers = new Map();
 let score = 0;
+let displayedScore = 0;
+let hp = 100;
 let combo = 0;
 let maxCombo = 0;
 let marvelousCount = 0;
@@ -227,13 +229,66 @@ function showJudge(label, color) {
   const j = el('judgeEl');
   j.textContent = label;
   j.style.color = color;
+  j.classList.remove('rh-pop');
+  void j.offsetWidth;
+  j.classList.add('rh-pop');
   clearTimeout(judgeTimer);
-  judgeTimer = setTimeout(() => { j.textContent = ''; }, 450);
+  judgeTimer = setTimeout(() => { j.textContent = ''; }, 500);
 }
 
 function updateHud() {
-  el('scoreEl').textContent = String(Math.floor(score)).padStart(6, '0');
-  el('comboEl').textContent = String(combo);
+  const centerHud = el('centerHud');
+  const comboEl = el('comboEl');
+  if (combo > 0) {
+    centerHud.hidden = false;
+    comboEl.textContent = String(combo);
+    comboEl.classList.remove('rh-pop');
+    void comboEl.offsetWidth;
+    comboEl.classList.add('rh-pop');
+  } else {
+    centerHud.hidden = true;
+  }
+
+  const judged = sessionNotes.filter((n) => n.hit || n.missed).length;
+  const weighted = marvelousCount + excellentCount * 0.8 + goodCount * 0.5;
+  const liveAcc = judged > 0 ? Math.min(100, (weighted / judged) * 100) : 100;
+  const info = getRankInfo(liveAcc);
+
+  const rankEl = el('liveRankEl');
+  rankEl.textContent = `${info.label} ${liveAcc.toFixed(0)}%`;
+  rankEl.className = `rh-rank-pill rank-${info.code}`;
+   const hpBar = el('liveHpBar');
+  const hpVal = Math.max(0, Math.min(100, Math.round(hp)));
+  el('hpLabel').textContent = `HP ${hpVal}%`;
+  hpBar.style.width = `${hpVal}%`;
+  hpBar.classList.toggle('rh-hp-danger', hpVal <= 30);
+}
+
+function changeHp(amount) {
+  if (!isPlaying) return;
+  hp = Math.max(0, Math.min(100, hp + amount));
+  updateHud();
+  if (hp <= 0) {
+    triggerGameOver();
+  }
+}
+
+function triggerGameOver() {
+  stopAudio();
+  const total = Math.max(1, sessionNotes.length);
+  const weighted = marvelousCount + excellentCount * 0.8 + goodCount * 0.5;
+  const acc = Math.min(100, (weighted / total) * 100);
+
+  el('resultTitle').textContent = `${currentTitle} — ÉCHEC (${currentDiff.toUpperCase()})`;
+  el('rankBadge').textContent = '💀 GAME OVER';
+  el('rankBadge').className = 'rank rank-FAIL';
+  el('finalScore').textContent = String(Math.floor(score));
+  el('finalMaxCombo').textContent = String(maxCombo);
+  el('finalAccuracy').textContent = `${acc.toFixed(1)}%`;
+  el('finalLongNotes').textContent = String(longNotesCompleted);
+
+  el('gameScreen').hidden = true;
+  el('resultScreen').hidden = false;
 }
 
 function stopAudio() {
@@ -356,6 +411,10 @@ function drawFrame() {
   const safeSec = Math.max(0, Math.floor(songTime));
   el('timer').textContent = `${Math.floor(safeSec / 60)}:${String(safeSec % 60).padStart(2, '0')}`;
 
+  displayedScore += (score - displayedScore) * 0.25;
+  if (Math.abs(score - displayedScore) < 1) displayedScore = score;
+  el('scoreEl').textContent = String(Math.floor(displayedScore)).padStart(7, '0');
+
   const speed = DIFFICULTIES[currentDiff].speed;
   const laneW = canvas.width / 4;
 
@@ -364,6 +423,8 @@ function drawFrame() {
       note.missed = true;
       combo = 0;
       showJudge('MISS', '#ff4d6d');
+   const penalty = currentDiff === 'hard' ? -28 : currentDiff === 'normal' ? -22 : -18;
+   changeHp(penalty);
       updateHud();
     }
     if (note.holding) {
@@ -371,7 +432,6 @@ function drawFrame() {
       const isHeld = pressedLanes[expectedLane] || pressedLanes[note.lane] || pressedLanes[note.endLane];
       if (isHeld && songTime < note.time + note.duration) {
         score += dt * 150;
-        updateHud();
       } else {
         note.holding = false;
         if (!note.longDone && songTime >= note.time + note.duration - 0.14) {
@@ -476,6 +536,8 @@ function startGame() {
   }));
 
   score = 0;
+  displayedScore = 0;
+  hp = 100;
   combo = 0;
   maxCombo = 0;
   marvelousCount = 0;
@@ -513,11 +575,12 @@ async function selectTrack(file) {
     const buf = await file.arrayBuffer();
     currentAudioBuffer = await audioCtx.decodeAudioData(buf);
     currentTitle = file.name.replace(/\.mp3$/i, '');
-    startGame();
   } catch (err) {
     el('trackCount').textContent = 'Impossible de décoder ce fichier audio.';
     console.error(err);
+    return;
   }
+  startGame();
 }
 
 window.addEventListener('keydown', (e) => {
@@ -577,4 +640,3 @@ el('fileInput').addEventListener('change', (e) => handleFiles(e.target.files));
 el('backToMenuBtn').addEventListener('click', goToMenu);
 el('replayBtn').addEventListener('click', startGame);
 el('resultMenuBtn').addEventListener('click', goToMenu);
-
