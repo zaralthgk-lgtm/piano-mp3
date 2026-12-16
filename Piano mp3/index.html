@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Piano MP3</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d0d12">
+</head>
+<body>
+  <main id="menuScreen" class="menu">
+    <h1>PIANO MP3</h1>
+
+       <div class="difficulty-bar">
+      <button class="diff-btn" data-diff="easy" type="button">FACILE</button>
+      <button class="diff-btn active" data-diff="normal" type="button">NORMAL</button>
+      <button class="diff-btn" data-diff="hard" type="button">DIFFICILE</button>
+    </div>
+
+    <div class="import-buttons">
+      <label class="btn" for="folderInput">📂 DOSSIER MP3</label>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+
+      <label class="btn" for="fileInput">🎵 1 MP3</label>
+      <input type="file" id="fileInput" accept=".mp3,audio/mpeg,audio/*" hidden>
+
+      <label class="btn" for="bgInput">🖼️ FOND IMAGE</label>
+      <input type="file" id="bgInput" accept="image/*" hidden>
+
+      <button id="clearBgBtn" class="btn" type="button" hidden>❌ RETIRER</button>
+      <button id="installBtn" class="btn" type="button" hidden>📲 INSTALL PWA</button>
+    </div>
+
+    <p id="trackCount">0 MP3 chargé</p>
+    <ul id="trackList"></ul>
+  </main>
+
+  <section id="gameScreen" class="game" hidden>
+    <div class="hud">
+      <button id="backToMenuBtn" class="btn" type="button">◄ MENU</button>
+      <span id="nowPlaying"></span>
+      <span id="timer">0:00</span>
+    </div>
+
+    <div class="stats-bar">
+      <span>SCORE <strong id="scoreEl">000000</strong></span>
+      <span>COMBO <strong id="comboEl">0</strong></span>
+      <span id="judgeEl"></span>
+    </div>
+
+    <canvas id="gameCanvas" width="420" height="620"></canvas>
+  </section>
+
+  <section id="resultScreen" class="results" hidden>
+    <h2>SESSION TERMINÉE</h2>
+    <p id="resultTitle"></p>
+    <div id="rankBadge" class="rank">S</div>
+
+    <ul class="result-stats">
+      <li>SCORE <strong id="finalScore">0</strong></li>
+      <li>MAX COMBO <strong id="finalMaxCombo">0</strong></li>
+      <li>PRÉCISION <strong id="finalAccuracy">100%</strong></li>
+      <li>LONGUES NOTES <strong id="finalLongNotes">0</strong></li>
+    </ul>
+
+    <div class="import-buttons">
+      <button id="replayBtn" class="btn" type="button">↻ REJOUER</button>
+      <button id="resultMenuBtn" class="btn" type="button">◄ MENU</button>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
