@@ -31,7 +31,8 @@ let pressedLanes = [false, false, false, false];
 let activePointers = new Map();
 let score = 0;
 let displayedScore = 0;
-let hp = 100;
+const MAX_HP = 200;
+let hp = MAX_HP;
 let combo = 0;
 let maxCombo = 0;
 let marvelousCount = 0;
@@ -368,18 +369,19 @@ function updateHud() {
   rankEl.textContent = `${info.label} ${liveAcc.toFixed(0)}%`;
   rankEl.className = `rh-rank-pill rank-${info.code}`;
 
-  const hpBar = el('liveHpBar');
-  const hpVal = Math.max(0, Math.min(100, Math.round(hp)));
-  el('hpLabel').textContent = `HP ${hpVal}%`;
-  hpBar.style.width = `${hpVal}%`;
-  hpBar.classList.toggle('rh-hp-danger', hpVal <= 30);
+ const hpBar = el('liveHpBar');
+const hpVal = Math.max(0, Math.min(MAX_HP, Math.round(hp)));
+const hpPercent = (hpVal / MAX_HP) * 100;
+el('hpLabel').textContent = `HP ${hpVal}/${MAX_HP}`;
+hpBar.style.width = `${hpPercent}%`;
+hpBar.classList.toggle('rh-hp-danger', hpPercent <= 25);
 }
 
 function changeHp(amount) {
   if (!isPlaying) return;
-  hp = Math.max(0, Math.min(100, hp + amount));
+  hp = Math.max(0, Math.min(MAX_HP, hp + amount));
   updateHud();
-  if (amount >= 2 && hp < 100) {
+  if (amount >= 2 && hp < MAX_HP) {
     const lbl = el('hpLabel');
     lbl.classList.add('rh-hp-heal');
     setTimeout(() => lbl.classList.remove('rh-hp-heal'), 400);
@@ -588,7 +590,7 @@ function drawFrame() {
       const isHeld = pressedLanes[expectedLane] || pressedLanes[note.lane] || pressedLanes[note.endLane];
       if (isHeld && songTime < note.time + note.duration) {
         score += dt * 150;
-        if (hp < 100) changeHp(dt * 1.5);
+    if (hp < MAX_HP)changeHp(dt * 1.5);
       } else {
         note.holding = false;
         if (!note.longDone && songTime >= note.time + note.duration - 0.14) {
@@ -635,7 +637,7 @@ function drawFrame() {
   sessionNotes.forEach((note) => {
     if (note.hit && !note.holding) return;
     const yHead = note.holding ? HIT_Y : HIT_Y - (note.time - songTime) * speed;
-    const pad = 6;
+    const pad = 0;
     const w = laneW - pad * 2;
     const xStart = note.lane * laneW + pad;
     const xEnd = note.endLane * laneW + pad;
@@ -663,7 +665,7 @@ function drawFrame() {
     }
 
     if (!note.hit && yHead > -30 && yHead < canvas.height + 30) {
-      const h = 24;
+      const h = 90;
       ctx.fillStyle = note.missed ? '#444455'
         : note.type === 'flick' ? '#ff4d94'
         : note.type === 'slide' ? '#c084fc'
@@ -695,7 +697,7 @@ async function startGame() {
 
   score = 0;
   displayedScore = 0;
-  hp = 100;
+  hp = MAX_HP;
   combo = 0;
   maxCombo = 0;
   marvelousCount = 0;
